@@ -2,7 +2,7 @@
 
 Monte Carlo Experiment (MCE) is a declarative description of *Monte Carlo Experiments* including model, runner settings, parameters uncertainty and sampling design.
 
-The current version of this declarative description is `0.0.2`.
+The current version of this declarative description is `dev-0.0.3`.
 
 ## 1. Purpose and scope
 
@@ -327,8 +327,9 @@ In this Section, we present some examples of **MCE files**.
 ## 6. Limitations and further development
 
 - Correlated parameters are not supported.
-- Derived parameters are not supported. In particular, this feature is needed for parameters that need to be defined with offsets e.g., same temperature with Kelvin and Celsius.
+- Derived parameters are not supported. In particular, this feature is needed for parameters that need to be defined with offsets e.g., same temperature with Kelvin and Celsius. Support for derived parameters could be added using the `derived` keyword to specify the parameters from which they are derived.
 - Array elements for general modeling formats. Note that in *Modelica* arrays are addressed as scalars with its own syntax e.g., as `k[2]`.
 - Additional distributions support. In particular, support for discrete distribution must be added.
+- The `<coverage>` attribute needs to be reviewed for infinite-support distributions e.g., normal distribution. The condition of excluding the boundaries of $[0,1]$ may be sufficient to avoid sampling values at $\pm\infty$ for distributions with infinite support. Further investigation is needed, however the `<coverage>` attribute may still be needed if the user would like to truncate the tails of a distribution. 
 - Better specifications for generic runners such as `python`,  `c` / `c++` and `rust`.
-- Clarify the opportunity to manage several models, with eventually different runners, in a co-simulation environment. In this case: the parameters must be passed at each model; there must be some information related to co-simulation environment e.g., each couple of models need to specify communication model.
+- The possibility of managing multiple models, potentially using different runners, in a co-simulation environment needs to be clarified. In this case, parameters must be passed to each model. Additionally, information about the co-simulation environment is required; for example, each pair of models must specify a communication model.
