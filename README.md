@@ -30,27 +30,30 @@ The structure of the **MCE file** is presented below in the tree, where `?` mean
 experiment                  name, schemaVersion
 ├─ environment              format (e.g., Modelica), version
 │  ├─ model                 name, path
-│  ├─ package*              path (used for Modelica) 
-│  ├─ parameterSet*         name (used for SSP)
-|  └─ *                     ...                      
+|  └─ *                                           
 ├─ simulation               
 │  ├─ runner                name
 │  └─ setting*              name, value
 ├─ design                   method, samples, seed?, path?, start?
 ├─ recording?               start, interval, interpolation
-├─ execution?               timeout, parallel (number of parallel simulations)
-├─ syntax?                  separator (to access to internal hierarchical model) 
+├─ execution?               timeout, parallel (# parallel simulations)
+├─ syntax?                  separator 
 ├─ parameters              
 │  ├─ stochastic*           name
 │  │  ├─ distribution       name, distribution attributes
 │  │  │  └─ coverage?       only for infinite set distributions 
-│  │  └─ target+            scope (can have multiple targets)
+│  │  └─ target+            scope 
 │  └─ constant*             name, value
-│     └─ target+            scope (can have multiple targets)
+│     └─ target+            scope 
 ├─ signals
 │  └─ signal*               name
 │     └─ target             scope (only one target)
 ```
+
+To make example of additional objects in `environment`, the user may use this space
+
+- one or more `package` with their `path` for `Modelica` environment format,
+- a `parameterSet` with its `name` for `SSP` environment format.
 
 ## 3. Elements reference
 
@@ -92,7 +95,7 @@ Examples of model's runners are presented in the table below.
 | `Rumoca` | `modelica` | `t_end`, `dt`, ... |
 | `FMPy` | `fmi` | `start_time`, `stop_time`, `step_size`, `relative_tolerance`, `solver`, ... |
 | `OMSimulator` | `ssp`, `fmi` | `startTime`, `stopTime`, `tolerance`, ... |
-| `LTspice` | `spice` | `tran`, `ac`, `options`, `meas`, ... |
+| `LTspice` | `spice` | TO REVIEW |
 | `python` | any | user-defined |
 | `c` / `c++` | any | user-defined |
 | `rust` | any | user-defined |
@@ -144,7 +147,7 @@ In particular, `separator` specifies a character to access to model hierarchical
 
 There are two kinds of parameters.
 
-- **`<constant name value>`** is a fixed parameter overriding the model's default value/values.
+- **`<constant name>`** is a fixed parameter overriding the model's default value/values with `value`.
 - **`<stochastic name>`** is a stochastic parameter with a `<distribution>` and its own attributes. It is a random variable being sampled at each *Monte Carlo* run. As the fixed parameters, it overrides the model's default value/values.
 
 Every parameter has a unique `name` and one or more `<target scope="..."/>`.
@@ -157,6 +160,8 @@ Every parameter has a unique `name` and one or more `<target scope="..."/>`.
 #### 3.8.1 `<distribution>`
 
 `<distribution>` is an element which defines a distribution with its own attributes.  
+
+#### 3.8.1.1 Continuous `<distribution>`
 
 The table below reports basic examples of (continuous) distributions.
 
@@ -184,6 +189,10 @@ x = {F}^{-1}\left[ {F}(x_{min}) + u \cdot \left( {F}(x_{max}) - {F}(x_{min}) \ri
 $$
 
 This is also valid for distributions with closed and bounded support, where $[x_{min}, x_{max}]$ is the support itself.
+
+#### 3.8.1.2 Discrete `<distribution>`
+
+TO BE ADDED.
 
 ### 3.9 `<signals>`
 
@@ -333,3 +342,4 @@ In this Section, we present some examples of **MCE files**.
 - The `<coverage>` attribute needs to be reviewed for infinite-support distributions e.g., normal distribution. The condition of excluding the boundaries of $[0,1]$ may be sufficient to avoid sampling values at $\pm\infty$ for distributions with infinite support. Further investigation is needed, however the `<coverage>` attribute may still be needed if the user would like to truncate the tails of a distribution. 
 - Better specifications for generic runners such as `python`,  `c` / `c++` and `rust`.
 - The possibility of managing multiple models, potentially using different runners, in a co-simulation environment needs to be clarified. In this case, parameters must be passed to each model. Additionally, information about the co-simulation environment is required; for example, each pair of models must specify a communication model.
+- Investigate if further discussions are needed to integrate *Hamiltonian Monte Carlo* methods as sampling design.
