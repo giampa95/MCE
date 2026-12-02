@@ -28,7 +28,7 @@ The structure of the **MCE file** is presented below in the tree, where `?` mean
 
 ``` none
 experiment                  name, schemaVersion
-├─ environment              format (e.g., Modelica), version
+├─ environment              format, version
 │  ├─ model                 name, path
 |  └─ *                                           
 ├─ simulation              
@@ -45,7 +45,7 @@ experiment                  name, schemaVersion
 │  │  ├─ distribution       type, distribution attributes
 │  │  └─ target+            scope 
 │  ├─ correlated*           grouping of stochastic parameters 
-│  │  ├─ variables          stochastic entries
+│  │  ├─ list               stochastic entries
 │  │  └─ distribution       type, correlation attributes 
 │  └─ derived*              name
 │     ├─ expression         equation
@@ -313,26 +313,26 @@ A discrete distribution can be also defined as `categorical` with  several `outc
 
 `<correlated>` is a grouping instruction that expresses the dependence (correlation) between stochastic parameters. One `<correlated>` element has the folliwing fixed two-part structure.
 
-- `<parameters>` that lists all the parameters to be correlated.
+- `<list>` that lists all the parameters to be correlated.
 - `<distribution>` that collects all the information regarding the correlation.
 
 An example of `<correlated>` element definition is presented below.
 
 ```xml
 <correlated>
-  <parameters>
+  <list>
     <stochastic name="R1"/>
     <stochastic name="R2"/>
-  </parameters>
+  </list>
   <distribution type="gaussian">
     <rho>0.7</rho>
   </distribution>
 </correlated>
 ```
 
-##### 3.8.2.2.1 The correlated `<parameters>` list
+##### 3.8.2.2.1 `<list>`
 
-Each entry inside `<parameters>` is a `<stochastic>` element that can be define in one of the following ways.
+Each entry inside `<list>` is a `<stochastic>` element that can be define in one of the following ways.
 
 - As reference with an empty `stochastic`, referring to a top-level declaration made earlier in `<parameters>`.
 - As definition with a full detailed `stochastic` with its `<distribution>` and `<target>`, exactly as it would appear at top level.
@@ -355,10 +355,10 @@ Examples of these two alternative definitions are reported below.
     <target scope="generator.R"/>
 </stochastic>
 <correlated>
-  <variables>
+  <list>
     <stochastic name="R1"/>
     <stochastic name="R2"/>
-  </variables>
+  </list>
   <distribution type="gaussian">
     <rho>0.7</rho>
   </distribution>
@@ -367,7 +367,7 @@ Examples of these two alternative definitions are reported below.
 
 ```xml
 <correlated>
-  <variables>
+  <list>
     <stochastic name="R1">
         <distribution type="normal">
             <mean>10</mean>
@@ -382,7 +382,7 @@ Examples of these two alternative definitions are reported below.
         </distribution>
         <target scope="generator.R"/>
     </stochastic>
-  </variables>
+  </list>
   <distribution type="gaussian">
     <rho>0.7</rho>
   </distribution>
@@ -732,10 +732,10 @@ In this Section, we present some examples of **MCE files**.
       <target scope="Drive.generator.R"/>
     </stochastic>
     <correlated>
-      <variables>
+      <list>
         <stochastic name="R1"/>
         <stochastic name="R2"/>
-      </variables>
+      </list>
       <distribution type="gaussian">
         <rho>0.7</rho>
       </distribution>
@@ -757,6 +757,6 @@ In this Section, we present some examples of **MCE files**.
 
 - Array elements for general modeling formats. Note that in *Modelica* arrays are addressed as scalars with its own syntax e.g., as `k[2]`.
 - Better specifications for generic runners such as `python`,  `c` / `c++` and `rust`.
-- The possibility of managing multiple models, potentially with different modeling format and using different runners, in a co-simulation environment needs to be clarified. In this case, parameters must be passed to each model. Additionally, information about the co-simulation environment is required; for example, each pair of models must specify a communication model.
+- The possibility of managing multiple models, potentially with different modeling format using different runners, and in a co-simulation environment needs to be clarified. In this case, parameters must be passed to each model. Additionally, information about the co-simulation environment is required; for example, each pair of models must specify a communication model.
 - Vine copulas must be considered for correlated parameters.
 - Referring to Section 3.8.2.3, the endpoint policy i.e., never sampling $u = 0$ or $u = 1$ exactly, must be an implementation detail of `<design>` and should be taken into account.
