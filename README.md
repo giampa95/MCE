@@ -755,8 +755,8 @@ In this Section, we present some examples of **MCE files**.
 
 ## 6. Limitations and further development
 
-- Array elements for general modeling formats. Note that in *Modelica* arrays are addressed as scalars with its own syntax e.g., as `k[2]`.
-- Better specifications for generic runners such as `python`,  `c` / `c++` and `rust`.
-- The possibility of managing multiple models, potentially with different modeling format using different runners, and in a co-simulation environment needs to be clarified. In this case, parameters must be passed to each model. Additionally, information about the co-simulation environment is required; for example, each pair of models must specify a communication model.
-- Vine copulas must be considered for correlated parameters.
-- Referring to Section 3.8.2.3, the endpoint policy i.e., never sampling $u = 0$ or $u = 1$ exactly, must be an implementation detail of `<design>` and should be taken into account.
+- No specification for array elements. Note that in *Modelica* arrays are addressed as scalars with its own syntax e.g., as `k[2]`.
+- No specification for generic runners such as `python`,  `c` / `c++` and `rust`.
+- Do not consider co-simulation of models. Future version may include the possibility to manage multiple models in a co-simulation environment, potentially with different modeling format using different runners. Each model simulated must indicate its runner with its settings, furthermore parameters and signals should add reference to model. Additionally, information about the co-simulation environment can be required e.g., each pair of communicating models must specify a communication model.
+- Review of features for parameters correlation is needed. For example, vine copulas may be included in future version.
+- Discussions regarding the endpoint policy i.e., never sampling $u = 0$ or $u = 1$ exactly, are needed. This feature could be included as an implementation detail of `<design>`.
