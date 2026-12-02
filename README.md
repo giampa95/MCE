@@ -28,25 +28,38 @@ The structure of the **MCE file** is presented below in the tree, where `?` mean
 
 ``` none
 experiment                  name, schemaVersion
-├─ environment              format, version
+├─ environment              
+│  ├─ format                name, version
 │  ├─ model                 name, path
 |  └─ *                                           
 ├─ simulation              
 │  └─ runner                name, path?
 │     └─ setting*           name, value
-├─ design                   method, samples, seed?, path?, start?
-├─ recording?               start, interval, interpolation
-├─ execution?               timeout, number of parallel simulations
-├─ syntax?                  separator 
+├─ design                   
+│  ├─ method                sampling method
+│  ├─ samples               number of runs
+│  ├─ seed?                 seed number
+│  ├─ path?                 design file, required when method = file
+│  └─ start?                first run of the sequence
+├─ recording?               
+│  ├─ start                 first recorded time
+│  ├─ interval              recording interval
+│  └─ interpolation         recording interpolation
+├─ execution?               
+│  ├─ timeout               maximum duration of one run, in seconds
+│  └─ parallel?             number of parallel simulations
+├─ syntax?                  
+│  └─ separator             character to access hierarchical levels
 ├─ parameters              
-│  ├─ constant*             name, value
+│  ├─ constant*             name
+│  │  ├─ value              constant value
 │  │  └─ target+            scope 
 │  ├─ stochastic*           name
-│  │  ├─ distribution       type, distribution attributes
+│  │  ├─ distribution       type, distribution parameters
 │  │  └─ target+            scope 
 │  ├─ correlated*           grouping of stochastic parameters 
 │  │  ├─ list               stochastic entries
-│  │  └─ distribution       type, correlation attributes 
+│  │  └─ distribution       type, correlation parameters 
 │  └─ derived*              name
 │     ├─ expression         equation
 │     └─ target+            scope 
@@ -67,19 +80,19 @@ experiment                  name, schemaVersion
 
 In the following table, we describe the child elements.
 
-| Attribute | Description |
+| Child element | Description |
 | --- | --- |
-| `format name` | Model format. Examples are `modelica`, `fmi`, `ssp`, `spice`. |
-| `format version` | Version of the *format standard*. |
-| `model path` | Model path. |
-| `model name` | Model name. |
+| `<format> name` | Model format. Examples are `modelica`, `fmi`, `ssp`, `spice`. |
+| `<format> version` | Version of the *format standard*. |
+| `<model> path` | Model path. |
+| `<model> name` | Model name. |
 
 Sometimes, we may need of further child elements that depend on the *model format*. The following table lists some examples.
 
-| Model format | Attribute | Description |
+| Model format | Child element | Description |
 | --- | --- | --- |
-| `modelica` | `package path` | Path for a *Modelica* package. |
-| `ssp` | `ssv path` | Path for a `.ssv` file, used as baseline values. |
+| `modelica` | `<package> path` | Path for a *Modelica* package. |
+| `ssp` | `<ssv> path` | Path for a `.ssv` file, used as baseline values. |
 
 To conclude this Section, we present the following example of an `<environment>` element.
 
@@ -128,7 +141,7 @@ To conclude this Section, we present the following example of a `<simulation>` e
 
 In the following table, we describe the child elements.
 
-| Attribute | Description |
+| Child element | Description |
 | --- | --- |
 | `method` | Sampling method. Examples are `sobol`, `halton`, `lhs`, `random`, `corners`, `file`. |
 | `samples` | Number of runs. |
@@ -154,13 +167,13 @@ To conclude this Section, we present the following example of a `<design>` eleme
 
 In the following table, we describe the child elements.
 
-| Attribute | Description |
+| Child element | Description |
 | --- | --- |
 | `start` | First recorded time. |
 | `interval` | Recording interval. |
 | `interpolation` | Recording interpolation when `interval` is different from the interval of the runner. Examples are `linear` or `zoh`. |
 
-Note that these attributes are useful when the user needs to save memory space.
+Note that these elements are useful when the user needs to save memory space.
 
 To conclude this Section, we present the following example of a `<recording>` element.
 
@@ -178,7 +191,7 @@ To conclude this Section, we present the following example of a `<recording>` el
 
 In the following table, we describe the child elements.
 
-| Attribute | Description |
+| Child element | Description |
 | --- | --- |
 | `timeout` | Maximum duration of one run, in seconds. |
 | `parallel` | Optional. Positive integer indicating the number of parallel simulations. When it is not declared, the simulations are executed sequentially. |
@@ -201,7 +214,9 @@ In particular, `separator` specifies a character to access to model hierarchical
 To conclude this Section, we present the following example of a `<syntax>` element.
 
 ```xml
-<syntax separator=":"/>
+<syntax>
+    <separator>:</separator>
+</syntax>
 ```
 
 ### 3.8 `<parameters>`
@@ -246,9 +261,9 @@ An example of `<constant>` parameter is presented below.
 
 ###### 3.8.2.1.1 Continuous `<distribution>`
 
-The table below reports examples of continuous distributions with their attributes.
+The table below reports examples of continuous distributions with their parameters.
 
-| `type` | Attributes |
+| `type` | Parameters |
 | --- | --- |
 | `uniform` | `min`, `max` |
 | `normal` | `mean`, `sigma` |
@@ -276,14 +291,14 @@ An example using named continuous `<distribution>`  is presented below.
 
 ###### 3.8.2.1.2 Discrete `<distribution>`
 
-The table below reports examples of discete distributions.
+The table below reports examples of discrete distributions.
 
-| `type` | Attributes |
+| `type` | Parameters |
 | --- | --- |
-| `bernoulli` | `min`, `max` |
-| `binominal` | `mean`, `sigma` |
+| `bernoulli` | `p` |
+| `binomial` | `n`, `p` |
 | `poisson` | `lambda` |
-| `geometric` | `mu`, `sigma` |
+| `geometric` | `p` |
 
 An example using named discrete `<distribution>` is presented below.
 
@@ -311,7 +326,7 @@ A discrete distribution can be also defined as `categorical` with  several `outc
 
 ##### 3.8.2.2 `<correlated>`
 
-`<correlated>` is a grouping instruction that expresses the dependence (correlation) between stochastic parameters. One `<correlated>` element has the folliwing fixed two-part structure.
+`<correlated>` is a grouping instruction that expresses the dependence (correlation) between stochastic parameters. One `<correlated>` element has the following fixed two-part structure.
 
 - `<list>` that lists all the parameters to be correlated.
 - `<distribution>` that collects all the information regarding the correlation.
@@ -391,9 +406,9 @@ Examples of these two alternative definitions are reported below.
 
 ###### 3.8.2.2.2 The correlation `<distribution>`
 
-The table below reports examples of correlation distributions with their attributes.
+The table below reports examples of correlation distributions with their parameters.
 
-| `type` | Attributes |
+| `type` | Parameters |
 | --- | --- |
 | `gaussian` | `rho` or `matrix`  |
 
@@ -649,7 +664,9 @@ In this Section, we present some examples of **MCE files**.
   <recording>
     <interval>0.02</interval>
   </recording>
-  <syntax separator=":"/>
+  <syntax>
+    <separator>:</separator>
+  </syntax>
   <parameters>
     <stochastic name="mu">
       <distribution type="normal">
