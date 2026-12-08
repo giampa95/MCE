@@ -1,40 +1,49 @@
 # Monte Carlo Experiment (MCE)
 
-Monte Carlo Experiment (MCE) is a declarative description of *Monte Carlo Experiments* including model, runner settings, parameters uncertainty and sampling design.
+Monte Carlo Experiment (MCE) is a declarative description of *Monte Carlo Experiments* including model, runner settings, parameter uncertainty and sampling design.
 
-The current version of this declarative description is `0.0.3`.
+The current version of this declarative description is `0.1.0`.
 
 ## 1. Purpose and scope
 
-An **MCE file** is an XML document that states *what* and *how* to simulate a model under *uncertainty* with *Monte Carlo* methods. It contains indications on simulation settings, which parameters are uncertain and how they are distributed, which signals to record, and how to sample. It contains no results.
+An **MCE file** is an XML document that states *what* and *how* to simulate a model under *uncertainty* with *Monte Carlo* methods. It contains information on the simulation settings, which parameters are uncertain and how they are distributed, which signals to record, and how to sample. It contains no results.
 
 The format is the contract between programs.
 
 1) A tool is used to configure the experiment writing the MCE file;
 2) A tool is used to run the preconfigured *Monte Carlo* experiment;
-3) A tool is used to analyse the results.
+3) A tool is used to analyze the results.
 
-The model formats originally in scope are *Modelica*, *Functional Mock-up Interface (FMI)*, and *System Structure and Parameterization (SSP)*. However, this can be extended to further model formats.
+The model formats originally in scope are *Modelica*, *Functional Mock-up Interface (FMI)*, and *System Structure and Parameterization (SSP)*. However, it can be extended to further model formats.
 
-The terms defined in this document are reported below.
+An experiment involves a single model, or several models coupled in a co-simulation.
 
+The terms used in this document are defined below.
+
+- An **environment** is one model with its format and its runner.
 - A **parameter** is a model input that the experiment sets.
 - A **signal** is a time series that the experiment records.
 - A **run** is one simulation with one set of parameter values.
 
 ## 2. Structure
 
-The structure of the **MCE file** is presented below in the tree, where `?` means optional, `*` means zero or more, and `+` means one or more.
+The structure of the **MCE file** is presented below as a tree, where `?` means optional, `*` means zero or more, and `+` means one or more.
 
-``` none
+```none
 experiment                  name, schemaVersion
-├─ environment              
-│  ├─ format                name, version?
-│  ├─ model                 name?, path
-│  └─ *                                           
-├─ simulation              
-│  └─ runner                name, path?
-│     └─ setting*           name, value
+├─ provenance?
+│  ├─ author?               author of the experiment
+│  ├─ date?                 creation date of the MCE file
+│  ├─ tool*                 name, version?
+│  └─ comment?              free text
+├─ simulation
+│  └─ environment+          name?
+│     ├─ format             name, version?
+│     ├─ model              path
+│     │  └─ name?           model name
+│     ├─ resource*          type, path
+│     └─ runner             name, path?
+│        └─ setting*        name, value
 ├─ design                   method, framework?
 │  ├─ samples?              number of runs
 │  ├─ parameterSamples?     samples of a single parameter (method = grid)
@@ -43,77 +52,126 @@ experiment                  name, schemaVersion
 │  ├─ path?                 design file (method = file)
 │  ├─ start?                first run of the sequence
 │  └─ *                     further children, according to framework
-├─ recording?               
+├─ recording?
 │  ├─ start?                first recorded time
 │  ├─ interval?             recording interval
 │  └─ interpolation?        recording interpolation
-├─ execution?               
+├─ execution?
 │  ├─ timeout               maximum duration of one run, in seconds
 │  └─ parallel?             number of parallel simulations
-├─ syntax?                  
+├─ syntax?
 │  └─ separator             character to access hierarchical levels
-├─ parameters              
+├─ parameters
 │  ├─ constant*             name
 │  │  ├─ value              constant value
-│  │  └─ target+            scope 
+│  │  └─ target+            environment?, scope
 │  ├─ stochastic*           name
 │  │  ├─ distribution       type, distribution parameters
+│  │  │  └─ truncation?     lower, upper, probability, or sigma
 │  │  ├─ design?            parameter-level design overrides
-│  │  └─ target+            scope 
-│  ├─ correlated*           grouping of stochastic parameters 
+│  │  └─ target+            environment?, scope
+│  ├─ correlated*           grouping of stochastic parameters
 │  │  ├─ list               stochastic entries
-│  │  └─ distribution       type, correlation parameters 
+│  │  └─ distribution       type, correlation parameters
 │  └─ derived*              name
 │     ├─ expression         equation
-│     └─ target+            scope 
+│     └─ target+            environment?, scope
 └─ signals
    └─ signal*               name
-      └─ target             scope (only one target)
+      └─ target             environment?, scope (only one target)
 ```
 
 ## 3. Elements reference
 
 ### 3.1 `<experiment>`
 
-`<experiment>` is the root element. `name` labels the experiment.  `schemaVersion` is the version of the MCE specification the file conforms to.
+`<experiment>` is the root element. `name` labels the experiment. `schemaVersion` is the version of the MCE specification the file conforms to.
 
-### 3.2 `<environment>`
+### 3.2 `<provenance>` - optional
 
-`<environment>` describes the model environment in which each simulation runs.
+`<provenance>` is an optional element collecting metadata about the file itself. When present, it is the first child of `<experiment>`. It documents who configured the experiment, when, and with which tools. It has no effect on how the experiment is executed.
 
 In the following table, we describe the child elements.
 
 | Child element | Description |
 | --- | --- |
-| `<format> name` | Model format. Examples are `modelica`, `fmi`, `ssp`, `spice`. |
-| `<format> version` | Optional. Version of the *format standard*. |
-| `<model> path` | Model path. |
-| `<model> name` | Model name. Optional; needed by formats such as `modelica`, where the model is selected by name. |
+| `author` | Optional. Free text. Author of the experiment. |
+| `date` | Optional. Creation date of the MCE file, in ISO 8601 format (`YYYY-MM-DD`). |
+| `tool` | Optional and repeatable. Tool used to configure or write the file, with attributes `name` and optional `version`. |
+| `comment` | Optional. Free text. |
 
-Sometimes, we may need further child elements that depend on the *model format*. The following table lists some examples.
-
-| Model format | Child element | Description |
-| --- | --- | --- |
-| `modelica` | `<package> path` | Path for a *Modelica* package. |
-| `ssp` | `<ssv> path` | Path for a `.ssv` file, used as baseline values. |
-
-To conclude this Section, we present the following example of an `<environment>` element.
+To conclude this Section, we present the following example of a `<provenance>` element.
 
 ```xml
-<environment>
-  <format name="modelica" version="3.6"/>
-  <model path="/models/SpringMass.mo" name="SpringMass"/>
-  <package path="/packages/mechanics/package.mo"/>
-</environment>
+<provenance>
+    <author>giampa95</author>
+    <date>2026-12-08</date>
+    <tool name="MCE-configurator" version="0.3.0"/>
+    <comment>Baseline experiment for the sensitivity study.</comment>
+</provenance>
 ```
 
 ### 3.3 `<simulation>`
 
-`<simulation>` describes the simulation settings in which each simulation runs.
+`<simulation>` describes the simulation settings in which each simulation runs. It contains one or more `<environment>` elements, each declaring its model and its runner. The assumption is that the co-simulation settings are already present within the communicating models.
 
-A `<runner name>` element selects the runner that executes the model, while `<runner path>` selects the runner's path when needed. `<setting name value>` entries set simulation settings from runner's own vocabulary and are nested inside `<runner>`.
+#### 3.3.1 `<environment>`
 
-Examples of model's runners are presented in the table below.
+`<environment>` describes one model environment in which (part of) the experiment runs. It appears once for a single-model experiment, or several times for a co-simulation.
+
+`<environment>` has the `name` attribute to identify itself. This attribute is optional when `<simulation>` contains a single `<environment>`, but it is required and unique when several are declared. `name` is used to reference an environment, e.g., by `<target>`.
+
+In the following table, we describe the default child elements.
+
+| Child element | Description |
+| -------------------- | --- |
+| `<format>` | Describes the format of the model through the `name` and `version` attributes. Examples of `name` are `modelica`, `fmi`, `ssp`, `spice`. |
+| `<model>` | Describes the model through the `path` attribute. The optional child element `name` is needed by formats such as `modelica`, where the model is selected by name. |
+| `<resource>` | Optional and repeatable. Format-specific resource of the environment, with attributes `type` and `path`. |
+| `<runner>` | Runner that executes the model of this environment (Section 3.3.1.1). |
+
+Model formats may need further resources, which are specific to each environment. They are declared with generic `<resource>` elements: the `type` attribute selects the resource kind from the model format's own vocabulary, and the `path` attribute gives its location. The following table lists some examples.
+
+| Model format | Resource `type` | Description |
+| --- | --- | --- |
+| `modelica` | `package` | Path for a *Modelica* package. |
+| `ssp` | `ssv` | Path for a `.ssv` file, used as baseline values. |
+
+To conclude this Section, we present the following examples of an `<environment>` element.
+
+```xml
+<environment name="plant">
+  <format name="modelica" version="3.6"/>
+  <model path="./models/SpringMass.mo">
+    <name>SpringMass</name>
+  </model>
+  <resource type="package" path="./packages/mechanics/package.mo"/>
+  <runner name="OMPython">
+    <setting name="startTime" value="0"/>
+    <setting name="stopTime" value="10"/>
+    <setting name="solver" value="dassl"/>
+  </runner>
+</environment>
+```
+
+```xml
+<environment name="controller">
+  <format name="fmi" version="2.0"/>
+  <model path="./fmus/DriveController.fmu"/>
+  <runner name="FMPy">
+    <setting name="start_time" value="0"/>
+    <setting name="stop_time" value="5"/>
+  </runner>
+</environment>
+```
+
+##### 3.3.1.1 `<runner>`
+
+Every `<environment>` declares exactly one `<runner>`.
+
+`<runner name>` selects the runner that executes the model of its `<environment>`, while `<runner path>` selects the runner's path when needed. `<setting name value>` entries set simulation settings from the runner's own vocabulary and are nested inside `<runner>`.
+
+Examples of runners are presented in the table below.
 
 | Runner name | Model format | Settings |
 | --- | --- | --- |
@@ -126,16 +184,14 @@ Examples of model's runners are presented in the table below.
 | `c` / `c++` | any | user-defined |
 | `rust` | any | user-defined |
 
-To conclude this Section, we present the following example of a `<simulation>` element.
+To conclude this Section, we present the following example of a `<runner>` element.
 
 ```xml
-<simulation>
-  <runner name="OMPython" path="path/to/runner">
-    <setting name="startTime" value="0"/>
-    <setting name="stopTime" value="10"/>
-    <setting name="solver" value="dassl"/>
-  </runner>
-</simulation>
+<runner name="OMPython" path="path/to/runner">
+  <setting name="startTime" value="0"/>
+  <setting name="stopTime" value="10"/>
+  <setting name="solver" value="dassl"/>
+</runner>
 ```
 
 ### 3.4 `<design>`
@@ -145,7 +201,7 @@ To conclude this Section, we present the following example of a `<simulation>` e
 | Attribute | Description |
 | --- | --- |
 | `method` | Sampling method. Examples are `sobol`, `halton`, `lhs`, `random`, `corners`, `grid`, `file`. |
-| `framework` | Optional. Name of the framework whose vocabulary is used to populate `<design>`, e.g. `UQLab`. When it is not specified or `none`, the generic child elements described in the table below are used. When a `framework` is specified, the children of `<design>` follow that framework's own specification and only that vocabulary is valid inside `<design>`. |
+| `framework` | Optional. Name of the framework whose vocabulary is used to populate `<design>`, e.g., `UQLab`. When it is not specified or is `none`, the generic child elements described in the table below are used. When a `framework` is specified, the children of `<design>` follow that framework's own specification and only that vocabulary is valid inside `<design>`. |
 
 In the following table, we describe the generic child elements, used when no `framework` is specified. They are examples and are kept as general as possible.
 
@@ -158,7 +214,7 @@ In the following table, we describe the generic child elements, used when no `fr
 | `path` | Path of the design file. Required when `method` = `file`, not used otherwise. |
 | `start` | Optional. Non-negative integer indicating the first run of the sequence. |
 
-With `method` = `corners`, each stochastic parameter takes its lower and upper coverage bound. With `method` = `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each parameter; the design is the full factorial of those levels. With `method` = `file`, `samples` must equal the number of data rows and the columns must match the stochastic parameter names exactly, in any order. With `method` = `sobol`, design whose sample count is not a power of two loses its balance properties. With `method` = `lhs`, designs depend on the sample count and cannot be extended by adding runs, therefore the use of `start` does not make sense.
+With `method` = `corners`, each stochastic parameter takes the lower and upper bounds of its truncation interval (or of its support, for distributions with bounded support). With `method` = `grid`, `<samples>` is not specified and `<parameterSamples>` gives the number of levels of each parameter; the design is the full factorial of those levels. With `method` = `file`, `samples` must equal the number of data rows and the columns must match the stochastic parameter names exactly, in any order. With `method` = `sobol`, a design whose sample count is not a power of two loses its balance properties. With `method` = `lhs`, designs depend on the sample count and cannot be extended by adding runs, therefore the use of `start` does not make sense.
 
 To conclude this Section, we present the following examples of a `<design>` element.
 
@@ -194,7 +250,7 @@ In the following table, we describe the child elements.
 | --- | --- |
 | `start` | First recorded time. |
 | `interval` | Recording interval. |
-| `interpolation` | Recording interpolation when `interval` is different from the interval of the runner. Examples are `linear` or `zoh`. |
+| `interpolation` | Recording interpolation, used when `interval` differs from the runner's interval. Examples are `linear` or `zoh`. |
 
 Note that these elements are useful when the user needs to save memory space.
 
@@ -202,7 +258,7 @@ To conclude this Section, we present the following example of a `<recording>` el
 
 ```xml
 <recording>
-    <start>2</start>  
+    <start>2</start>
     <interval>0.02</interval>
     <interpolation>linear</interpolation>
 </recording>
@@ -232,7 +288,16 @@ To conclude this Section, we present the following example of an `<execution>` e
 
 `<syntax>` is an optional element specifying details regarding syntax.
 
-In particular, `separator` specifies the character used to access the hierarchical levels of the model in the `scope` attributes defined in the `<parameters>` and `<signals>` sections. 
+A **scope** is the full address of a variable inside the model. It is specified in the `<target>` of each parameter (Section 3.8) and of each signal (Section 3.9). When several `<environment>` elements are declared, the scope is resolved within the environment referenced by the `environment` attribute of the target.
+
+How the model hierarchy is addressed depends on the model format.
+
+- In the *Modelica* model format, the scope is fully specified by the format's own syntax. Hierarchical internal models and variables are accessed using the `.` character, at any depth of the hierarchy. Examples are `testbench.plant.motor.mass` and `testbench.plant.k[2]`.
+- In other model formats, access to the hierarchy is not guaranteed by the format's own syntax. For this reason, a character to access a deeper hierarchical level must be defined. This is done with `separator`.
+
+In particular, `separator` specifies the character used to access the hierarchical levels of the model in the `scope` attributes of all targets defined in the `<parameters>` and `<signals>` sections.
+
+As a side note, the `.` character is not the right choice for every model format. For example, the *SSP* model format may contain variable names with dots. For this reason, the user needs to choose an alternative `separator`, like `:`. Using the latter, a variable `myVariable` of a component `myComponent` can be accessed as `myComponent:myVariable`. An example is given in Section 4.3.
 
 To conclude this Section, we present the following example of a `<syntax>` element.
 
@@ -246,10 +311,10 @@ To conclude this Section, we present the following example of a `<syntax>` eleme
 
 `<parameters>` is an element which lists all parameters to be tuned.
 
-There are three kinds of parameters overriding the model's default ones.
+There are three kinds of parameters overriding the model's default values.
 
-- **`<constant name>`** is a constant fixed parameter.
-- **`<stochastic name>`** is a random parameter associated to a distribution. 
+- **`<constant name>`** is a fixed parameter.
+- **`<stochastic name>`** is a random parameter associated with a distribution.
 - **`<derived name>`** is a parameter computed from other parameters through its `expression`.
 
 In addition, **`<correlated>`** blocks may appear inside `<parameters>`. They group instructions that declare the dependence among stochastic parameters.
@@ -257,15 +322,16 @@ In addition, **`<correlated>`** blocks may appear inside `<parameters>`. They gr
 Every parameter has a unique `name` and one or more `<target scope="..."/>`.
 
 - `name` is the identity of the input for every consumer. It becomes the column or dataset name in results and the variable name in analysis libraries, so it must be unique across all parameters and signals (Section 3.9). No two parameters may share a target.
-- `<target scope="..."/>` define the locations of the values to override.
-  - A parameter with several targets applies the same value to several places. 
+- `<target environment="..." scope="..."/>` elements define the locations of the values to override. The syntax of `scope` is described in Section 3.7.
+  - A parameter with several targets applies the same value to several places.
   - Every target must exist in the model and be settable.
+  - The `environment` attribute names the environment the target refers to, and precedes `scope`. When `<simulation>` declares a single `<environment>`, it is optional and defaults to it; when several environments are declared, every target must specify one.
 
 #### 3.8.1 `<constant>`
 
-`<constant name="...">` is a fixed parameter overriding the model's default value/values with `value`.
+`<constant name="...">` is a fixed parameter overriding the model's default value(s) with the one given by its `<value>` child element.
 
-An example of `<constant>` parameter is presented below.
+An example of a `<constant>` parameter is presented below.
 
 ```xml
 <constant name="w_fixed">
@@ -278,7 +344,7 @@ An example of `<constant>` parameter is presented below.
 
 `<stochastic name="...">` is a random variable parameter with a `<distribution>`, sampled at each *Monte Carlo* run, that overrides the model's default value/values.
 
-A `<stochastic>` parameter may additionally contain a `<design>` element with parameter-level overrides of the experiment-level `<design>` settings, e.g. `parameterSamples` and `boundary`, as reported in the example below.
+A `<stochastic>` parameter may additionally contain a `<design>` element with parameter-level overrides of the experiment-level `<design>` settings, e.g., `parameterSamples` and `boundary`, as reported in the example below.
 
 ```xml
 <stochastic name="damping">
@@ -299,7 +365,7 @@ A `<stochastic>` parameter may additionally contain a `<design>` element with pa
 
 ##### 3.8.2.1 `<distribution>`
 
-`<distribution>` is an element which defines a distribution with its own attributes. The distribution family is selected by the `type` attribute. The generic vocabulary is illustrative and can be extended; when a `framework` is used, the distribution names and parameters follow that framework's vocabulary. The tables below report examples of the generic vocabulary.
+`<distribution>` is an element which defines a distribution with its own parameters. The distribution family is selected by the `type` attribute. The generic vocabulary is illustrative and can be extended; when a `framework` is used, the distribution names and parameters follow that framework's vocabulary. The tables below report examples of the generic vocabulary.
 
 ###### 3.8.2.1.1 Continuous `<distribution>`
 
@@ -319,9 +385,7 @@ The table below reports examples of continuous distributions with their paramete
 | `triangular` | `min`, `mode`, `max` |
 | `beta` | `min`, `max`, `alpha`, `beta` |
 
-Instead of the default parameters, a distribution can also be specified by its moments (e.g. mean and standard deviation) from which the default parameters are derived.
-
-An example using named continuous `<distribution>`  is presented below.
+An example using a named continuous `<distribution>` is presented below.
 
 ```xml
 <stochastic name="cost">
@@ -333,6 +397,7 @@ An example using named continuous `<distribution>`  is presented below.
 </stochastic>
 ```
 
+Instead of the default parameters, a distribution can also be specified by its moments (e.g., mean and standard deviation), given by the `<mean>` and `<std>` elements. The default parameters are then derived from them.
 
 ###### 3.8.2.1.2 Discrete `<distribution>`
 
@@ -345,20 +410,20 @@ The table below reports examples of discrete distributions.
 | `poisson` | `lambda` |
 | `geometric` | `p` |
 
-As for continuous distributions, a discrete distribution can also be specified by its moments (e.g. mean and standard deviation) from which the default parameters are derived.
-
-An example using named discrete `<distribution>` is presented below.
+An example using a named discrete `<distribution>` is presented below.
 
 ```xml
 <stochastic name="defects">
-  <distribution type="poisson"> 
+  <distribution type="poisson">
     <lambda>2.5</lambda>
   </distribution>
   <target scope="qc.ndefects"/>
 </stochastic>
 ```
 
-A discrete distribution can be also defined as `categorical` with  several `outcome` defined with `value` and `probability`. An example is reported below.
+As for continuous distributions, a discrete distribution can also be specified by its moments, using the same `<mean>` and `<std>` elements. The default parameters are then derived from them.
+
+A discrete distribution can also be defined as `categorical`, with several `<outcome>` elements, each defined by `value` and `probability`. An example is reported below.
 
 ```xml
 <stochastic name="gear">
@@ -396,8 +461,8 @@ An example of `<correlated>` element definition is presented below.
 
 Each entry inside `<list>` is a `<stochastic>` element that can be defined in one of the following ways.
 
-- As reference with an empty `stochastic`, referring to a top-level declaration made earlier in `<parameters>`.
-- As definition with a full detailed `stochastic` with its `<distribution>` and `<target>`, exactly as it would appear at top level.
+- As a reference, with an empty `<stochastic>` element that refers to a top-level declaration made earlier in `<parameters>`.
+- As a definition, with a fully specified `<stochastic>` element containing its `<distribution>` and `<target>`, exactly as it would appear at top level.
 
 Examples of these two alternative definitions are reported below.
 
@@ -412,7 +477,7 @@ Examples of these two alternative definitions are reported below.
 <stochastic name="R2">
     <distribution type="normal">
         <mean>20</mean>
-        <sigma>2</sigma>   
+        <sigma>2</sigma>
     </distribution>
     <target scope="generator.R"/>
 </stochastic>
@@ -440,7 +505,7 @@ Examples of these two alternative definitions are reported below.
     <stochastic name="R2">
         <distribution type="normal">
             <mean>20</mean>
-            <sigma>2</sigma>   
+            <sigma>2</sigma>
         </distribution>
         <target scope="generator.R"/>
     </stochastic>
@@ -464,17 +529,17 @@ The table below reports examples of correlation distributions with their paramet
 | `frank` | `theta` |
 | `gumbel` | `theta` |
 
-Examples of definition of correlation distributions using `gaussian` distribution are presented below. It can be defined by specifying a single off-diagonal value, a sparse list of pairs, or the full matrix.
+Examples of correlation distributions defined with the `gaussian` type are presented below. The correlation can be specified by a single off-diagonal value, a sparse list of pairs, or the full matrix.
 
-- Gaussian distribution directly specifying off-diagonal value.
+- Gaussian distribution specifying a single off-diagonal value.
 
 ```xml
 <distribution type="gaussian">
-    <rho>0.7</rho> 
+    <rho>0.7</rho>
 </distribution>
 ```
 
-- Gaussian distribution directly specifying matrix as sparse.
+- Gaussian distribution specifying the matrix in sparse form.
 
 ```xml
 <distribution type="gaussian">
@@ -483,7 +548,7 @@ Examples of definition of correlation distributions using `gaussian` distributio
 </distribution>
 ```
 
-- Gaussian distribution directly specifying matrix.
+- Gaussian distribution specifying the full matrix.
 
 ```xml
 <distribution type="gaussian">
@@ -493,7 +558,7 @@ Examples of definition of correlation distributions using `gaussian` distributio
 
 ###### 3.8.2.2.3 Vine copulas (`cvine`, `dvine`, `rvine`)
 
-Vine copulas are a special case of the correlation `<distribution>`. The `type` is one of `cvine`, `dvine` or `rvine`. The vine order is the order in which the parameters appear in `<list>`, so no separate order element is needed. The pair copulas are declared tree by tree with nested `<tree>` elements, each containing `<pair>` elements. Each `<pair>` references the two involved parameters with the same empty `<stochastic name="..."/>` syntax used in `<list>`, and carries its own nested `<distribution>` with the pair copula `type` and parameters, using the same vocabulary as the correlation table above (e.g. `independent`, `gaussian` with `rho`, `t` with `rho` and `dof`, `clayton`, `frank`, `gumbel` with `theta`), plus an optional `<rotation>` child (`0`, `90`, `180` or `270`, default `0`).
+Vine copulas are a special case of the correlation `<distribution>`. The `type` is one of `cvine`, `dvine` or `rvine`. The vine order is the order in which the parameters appear in `<list>`, so no separate order element is needed. The pair copulas are declared tree by tree with nested `<tree>` elements, each containing `<pair>` elements. Each `<pair>` references the two involved parameters with the same empty `<stochastic name="..."/>` syntax used in `<list>`, and carries its own nested `<distribution>` with the pair copula `type` and parameters, using the same vocabulary as the correlation table above (e.g., `independent`, `gaussian` with `rho`, `t` with `rho` and `dof`, `clayton`, `frank`, `gumbel` with `theta`), plus an optional `<rotation>` child of that `<distribution>` (`0`, `90`, `180` or `270`, default `0`).
 
 ```xml
 <correlated>
@@ -537,7 +602,9 @@ Vine copulas are a special case of the correlation `<distribution>`. The `type` 
 
 A special child element of `<distribution>` is `<truncation>`. It limits the selected distribution to a closed interval, which may be bounded on one side only. `<truncation>` is allowed on any distribution, bounded or not.
 
-- For **continuous** distributions, `lower`/`upper` define the truncation interval $[x_{min}, x_{max}]$. As alternative, `probability` and `sigma` can also be used for symmetric distributions to indicate symmetric truncation around the distribution mean.
+- For **continuous** distributions, `lower`/`upper` define the truncation interval $[x_{min}, x_{max}]$. As an alternative, `probability` and `sigma` can be used for symmetric distributions to indicate a truncation symmetric around the distribution mean $\mu$.
+  - `probability` is the probability mass retained by the truncation, a value between 0 and 1. For example, `0.997` retains the central 99.7% of a `normal` distribution, which is approximately the interval $\mu \pm 3\sigma$.
+  - `sigma` is a positive value $n$ giving the half-width of the interval in units of the standard deviation $\sigma$ of the distribution, so that the interval is $[\mu - n\sigma, \mu + n\sigma]$.
 - For **discrete** distributions, `lower`/`upper` select the allowed outcomes. Outcomes outside the bounds are dropped and the remaining probabilities are renormalized.
 
 For a truncated continuous distribution with cumulative function $F$ and truncation interval $[x_{min}, x_{max}]$, a value $u$ drawn from the uniform distribution on $[0,1]$ is mapped as
@@ -548,7 +615,7 @@ $$
 
 This is also valid for distributions with closed and bounded support, where $[x_{min}, x_{max}]$ is the support itself.
 
-To conclude this Section, we list several examples of how `truncation` is declared.
+To conclude this Section, we list several examples of how `<truncation>` is declared.
 
 ```xml
 <truncation>
@@ -569,23 +636,28 @@ To conclude this Section, we list several examples of how `truncation` is declar
 </truncation>
 ```
 
+```xml
+<truncation>
+    <probability>0.997</probability>
+</truncation>
+```
 
 #### 3.8.3 `<derived>`
 
-`<derived name="...">` is a derived parameter with an `<expression>` referencing any earlier `constant`, `stochastic`, or `derived` name in braces.
+`<derived name="...">` is a derived parameter with an `<expression>` referencing, in braces, the name of any earlier `<constant>`, `<stochastic>` or `<derived>` parameter.
 
 An example of a `<derived>` definition is presented below.
 
 ```xml
 <stochastic name="T_c">
   <distribution type="normal">
-    <mean>200</mean> 
+    <mean>200</mean>
     <sigma>5</sigma>
   </distribution>
   <target scope="controller.Tref"/>
 </stochastic>
 
-<derived name="T_k"> 
+<derived name="T_k">
   <expression>{T_c} + 273.15</expression>
   <target scope="plant.TrefK"/>
 </derived>
@@ -595,11 +667,13 @@ An example of a `<derived>` definition is presented below.
 
 `<signals>` is an element which lists all signals to be recorded.
 
-Every signal has a unique `name` and exactly one `<target scope="..."/>`.
+Every signal has a unique `name` and exactly one `<target environment="..." scope="..."/>`.
+
+The `environment` attribute names the environment the target refers to, and precedes `scope`. When `<simulation>` declares a single `<environment>`, it is optional and defaults to it; when several environments are declared, every target must specify one.
 
 A parameter recorded as a signal is legal but constant.
 
-An example of `<signals>` definition is presented below.
+An example of a `<signals>` definition is presented below.
 
 ```xml
 <signals>
@@ -608,34 +682,23 @@ An example of `<signals>` definition is presented below.
 </signals>
 ```
 
-
-## 4. Scope syntax
-
-A **scope** is the full address of a variable inside the model. It is specified for each of the `<parameters>` and `<signals>`.
-
-In *Modelica* `model format`, the scope is fully specified with its own syntax. The user can access hierarchical internal models and variables using the `.` character, at any depth of the hierarchy. Examples are `testbench.plant.motor.mass`, `testbench.plant.k[2]`.
-
-In other model formats, access to the hierarchy is not guaranteed by the format's own syntax. For this reason, a character to access a deeper hierarchical level must be defined. This is done with `separator`, presented in Section 3.7.
-
-As a side note, the `.` character is not the right choice for every `model format`. For example, *SSP* `model format` may contain variable names with dots. For this reason, the user needs to choose an alternative `separator` like `:`. Using the latter, a variable `myVariable` can be accessed as `myComponent:myVariable`.
-
-## 5. Examples
+## 4. Examples
 
 In this Section, we present some examples of **MCE files**.
 
-### 5.1 Minimal example with *FMI 2.0* format and *FMPy runner*
+### 4.1 Minimal example with *FMI 2.0* format and *FMPy* runner
 
 ```xml
-<experiment schemaVersion="0.0.3" name="VanDerPol">
-  <environment>
-    <format name="fmi" version="2.0"/>
-    <model path="models/VanDerPol.fmu"/>
-  </environment>
+<experiment schemaVersion="0.1.0" name="VanDerPol">
   <simulation>
-    <runner name="FMPy">
-      <setting name="start_time" value="0"/>
-      <setting name="stop_time" value="20"/>
-    </runner>
+    <environment>
+      <format name="fmi" version="2.0"/>
+      <model path="./models/VanDerPol.fmu"/>
+      <runner name="FMPy">
+        <setting name="start_time" value="0"/>
+        <setting name="stop_time" value="20"/>
+      </runner>
+    </environment>
   </simulation>
   <design method="sobol" framework="none">
     <samples>1024</samples>
@@ -660,23 +723,25 @@ In this Section, we present some examples of **MCE files**.
 </experiment>
 ```
 
-### 5.2 Example with *Modelica* format and *OMPython* runner
+### 4.2 Example with *Modelica* format and *OMPython* runner
 
 ```xml
-<experiment schemaVersion="0.0.3" name="SpringMass">
-  <environment>
-    <format name="modelica"/>
-    <model path="./models/SpringMass.mo" name="SpringMass"/>
-    <package path="./packages/mechanics/package.mo"/>
-  </environment>
+<experiment schemaVersion="0.1.0" name="SpringMass">
   <simulation>
-    <runner name="OMPython">
-      <setting name="startTime" value="0"/>
-      <setting name="stopTime" value="10"/>
-      <setting name="tolerance" value="1e-06"/>
-      <setting name="stepSize" value="0.02"/>
-      <setting name="solver" value="dassl"/>
-    </runner>
+    <environment>
+      <format name="modelica"/>
+      <model path="./models/SpringMass.mo">
+        <name>SpringMass</name>
+      </model>
+      <resource type="package" path="./packages/mechanics/package.mo"/>
+      <runner name="OMPython">
+        <setting name="startTime" value="0"/>
+        <setting name="stopTime" value="10"/>
+        <setting name="tolerance" value="1e-06"/>
+        <setting name="stepSize" value="0.02"/>
+        <setting name="solver" value="dassl"/>
+      </runner>
+    </environment>
   </simulation>
   <design method="halton">
     <samples>50</samples>
@@ -733,25 +798,25 @@ In this Section, we present some examples of **MCE files**.
 </experiment>
 ```
 
-### 5.3 Example with *SSP* format and *OMSimulator* runner
+### 4.3 Example with *SSP* format and *OMSimulator* runner
 
 ```xml
-<experiment schemaVersion="0.0.3" name="engine">
-  <environment>
-    <format name="ssp" version="2.0"/>
-    <model path="./models/engine.ssp"/>
-    <ssv path="nominalParameters.ssv"/>
-  </environment>
+<experiment schemaVersion="0.1.0" name="engine">
   <simulation>
-    <runner name="OMSimulator">
-      <setting name="startTime" value="0"/>
-      <setting name="stopTime" value="10"/>
-      <setting name="stepSize" value="0.001"/>
-    </runner>
+    <environment>
+      <format name="ssp" version="2.0"/>
+      <model path="./models/engine.ssp"/>
+      <resource type="ssv" path="./nominalParameters.ssv"/>
+      <runner name="OMSimulator">
+        <setting name="startTime" value="0"/>
+        <setting name="stopTime" value="10"/>
+        <setting name="stepSize" value="0.001"/>
+      </runner>
+    </environment>
   </simulation>
   <design method="file">
     <samples>8</samples>
-    <path>designs/unit8.csv</path>
+    <path>./designs/unit8.csv</path>
   </design>
   <recording>
     <interval>0.02</interval>
@@ -800,19 +865,21 @@ In this Section, we present some examples of **MCE files**.
 </experiment>
 ```
 
-### 5.4 Example with correlated parameters and a derived parameter
+### 4.4 Example with correlated parameters and a derived parameter
 
 ```xml
-<experiment schemaVersion="0.0.3" name="Drive">
-  <environment>
-    <format name="modelica"/>
-    <model path="./models/Drive.mo" name="Drive"/>
-  </environment>
+<experiment schemaVersion="0.1.0" name="Drive">
   <simulation>
-    <runner name="OMPython">
-      <setting name="startTime" value="0"/>
-      <setting name="stopTime" value="5"/>
-    </runner>
+    <environment>
+      <format name="modelica"/>
+      <model path="./models/Drive.mo">
+        <name>Drive</name>
+      </model>
+      <runner name="OMPython">
+        <setting name="startTime" value="0"/>
+        <setting name="stopTime" value="5"/>
+      </runner>
+    </environment>
   </simulation>
   <design method="sobol">
     <samples>512</samples>
@@ -861,22 +928,24 @@ In this Section, we present some examples of **MCE files**.
 </experiment>
 ```
 
-### 5.5 Example with a *grid* design, a parameter-level override and a vine copula
+### 4.5 Example with a *grid* design, a parameter-level override and a vine copula
 
 ```xml
-<experiment schemaVersion="0.0.3" name="GridDrive">
-  <environment>
-    <format name="modelica"/>
-    <model path="./models/Drive.mo" name="Drive"/>
-  </environment>
+<experiment schemaVersion="0.1.0" name="GridDrive">
   <simulation>
-    <runner name="OMPython">
-      <setting name="startTime" value="0"/>
-      <setting name="stopTime" value="5"/>
-    </runner>
+    <environment>
+      <format name="modelica"/>
+      <model path="./models/Drive.mo">
+        <name>Drive</name>
+      </model>
+      <runner name="OMPython">
+        <setting name="startTime" value="0"/>
+        <setting name="stopTime" value="5"/>
+      </runner>
+    </environment>
   </simulation>
   <design method="grid" framework="none">
-    <parameterSamples>4</parameterSamples> 
+    <parameterSamples>4</parameterSamples>
     <boundary>no</boundary>
   </design>
   <parameters>
@@ -934,9 +1003,80 @@ In this Section, we present some examples of **MCE files**.
 </experiment>
 ```
 
-## 6. Limitations and further development
+### 4.6 Example with a co-simulation and provenance metadata
 
-- Future versions need to be better aligned with top general-purpose Uncertainty Quantification frameworks. Examples are UQLab, OpenTURNS, UQpy, Sandia Dakota, PyTUQ, SALib, ChaosPy, PyMC.
-- No specification for array elements. Note that in *Modelica* arrays are addressed as scalars with its own syntax e.g., as `k[2]`.
-- Do not consider co-simulation of models. Future version may include the possibility to manage multiple models in a co-simulation, potentially with different modeling format using different runners. The proposed structure is to define several `environment` with a name, associate to a model `format`, a single `model` with eventually support packages, and eventually a single `runner` with its settings. Furthermore, parameters and signals should add reference to the `environment`.  Therefore, the current definition of `environment` is replaced to a new one. Additionally, information about the co-simulation environment can be required e.g., each pair of communicating models must specify a communication model (e.g., time-based, event-based).
-- No specification for generic runners such as `python`,  `c` / `c++` and `rust`.
+```xml
+<experiment schemaVersion="0.1.0" name="DriveCS">
+  <provenance>
+    <author>giampa95</author>
+    <date>2026-12-08</date>
+    <tool name="MCE-configurator" version="0.3.0"/>
+    <comment>Co-simulation of the drive with its controller.</comment>
+  </provenance>
+  <simulation>
+    <environment name="plant">
+      <format name="modelica"/>
+      <model path="./models/Drive.mo">
+        <name>Drive</name>
+      </model>
+      <runner name="OMPython">
+        <setting name="startTime" value="0"/>
+        <setting name="stopTime" value="5"/>
+      </runner>
+    </environment>
+    <environment name="controller">
+      <format name="fmi" version="2.0"/>
+      <model path="./fmus/DriveController.fmu"/>
+      <runner name="FMPy">
+        <setting name="start_time" value="0"/>
+        <setting name="stop_time" value="5"/>
+      </runner>
+    </environment>
+  </simulation>
+  <design method="sobol">
+    <samples>512</samples>
+    <seed>42</seed>
+  </design>
+  <parameters>
+    <stochastic name="R1">
+      <distribution type="normal">
+        <mean>10</mean>
+        <sigma>1</sigma>
+        <truncation>
+          <sigma>3</sigma>
+        </truncation>
+      </distribution>
+      <target environment="plant" scope="Drive.motor.R"/>
+    </stochastic>
+    <stochastic name="R2">
+      <distribution type="normal">
+        <mean>20</mean>
+        <sigma>2</sigma>
+        <truncation>
+          <sigma>3</sigma>
+        </truncation>
+      </distribution>
+      <target environment="plant" scope="Drive.generator.R"/>
+    </stochastic>
+    <constant name="Kp">
+      <value>2.5</value>
+      <target environment="controller" scope="kp"/>
+    </constant>
+    <derived name="R_total">
+      <expression>{R1} + {R2}</expression>
+      <target environment="plant" scope="Drive.Rtot"/>
+    </derived>
+  </parameters>
+  <signals>
+    <signal name="speed">
+      <target environment="plant" scope="Drive.w"/>
+    </signal>
+  </signals>
+</experiment>
+```
+
+## 5. Limitations and further development
+
+- Future versions need to be better aligned with leading general-purpose Uncertainty Quantification frameworks. Examples are UQLab, OpenTURNS, UQpy, Sandia Dakota, PyTUQ, SALib, Chaospy, PyMC.
+- Array elements are not yet specified for general model formats. Note that in *Modelica* arrays are addressed as scalars with their own syntax, e.g., as `k[2]`.
+- Generic runners, such as `python`, `c` / `c++` and `rust`, are not yet specified.
